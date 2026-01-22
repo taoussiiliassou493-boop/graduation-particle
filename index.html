@@ -1,0 +1,269 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>Graduation Particle – 2022 HC QB</title>
+    <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #0d0d0d;
+        }
+
+        #title, #footer, #status {
+            font-family: 'Ma Shan Zheng', cursive;
+        }
+
+        #title {
+            position: fixed;
+            top: 40px;
+            width: 100%;
+            text-align: center;
+            font-size: 80px;
+            letter-spacing: 15px;
+            background: linear-gradient(180deg, #FFD700, #FF4500);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 10px rgba(255,69,0,0.3));
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        #footer {
+            position: fixed;
+            bottom: 45px;
+            width: 100%;
+            text-align: center;
+            font-size: 38px;
+            letter-spacing: 8px;
+            line-height: 1.6;
+            color: #FFD700;
+            text-shadow: 2px 2px 10px rgba(0,0,0,0.8);
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        #status {
+            position: fixed;
+            top: 25px;
+            left: 25px;
+            color: #FF6347;
+            background: rgba(255,255,255,0.05);
+            padding: 8px 18px;
+            border-radius: 50px;
+            font-size: 20px;
+            border: 1px solid rgba(255,99,71,0.3);
+            z-index: 110;
+        }
+
+        #video {
+            position: fixed;
+            right: 25px;
+            bottom: 25px;
+            width: 180px;
+            opacity: .4;
+            transform: scaleX(-1);
+            border-radius: 15px;
+            filter: grayscale(100%) brightness(1.2);
+        }
+    </style>
+</head>
+<body>
+    <div id="title">2022 HC QB</div>
+    <div id="footer">乘风破浪 一往无前<br>珠峰之巅 眺望海川</div>
+    <div id="status">系统启动中...</div>
+    <video id="video" autoplay playsinline></video>
+
+    <script src="https://cdn.jsdelivr.net/npm/three@0.155.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+    <script>
+        /* ------------------ THREE 场景 ------------------ */
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 20000);
+        camera.position.z = 5200;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.body.appendChild(renderer.domElement);
+
+        const COLOR_MAIN = 0xFF6347;
+        const COLOR_GOLD = 0xFFD700;
+
+        /* ------------------ 粒子初始化 ------------------ */
+        const COUNT = 12000;
+        const cubes = [], basePos = [], logoPos = [], exitPos = [], seed = [];
+        const group = new THREE.Group();
+        scene.add(group);
+
+        const geo = new THREE.BoxGeometry(14, 14, 14);
+        for (let i = 0; i < COUNT; i++) {
+        const mat = new THREE.MeshStandardMaterial({ color: COLOR_MAIN, roughness: 0.3, metalness: 0.7, transparent: true });
+        const m = new THREE.Mesh(geo, mat);
+        const r = 4000 * Math.cbrt(Math.random());
+        const t = Math.random() * Math.PI * 2;
+        const p = Math.acos(2 * Math.random() - 1);
+        const v = new THREE.Vector3(r * Math.sin(p) * Math.cos(t), r * Math.sin(p) * Math.sin(t), r * Math.cos(p));
+        m.position.copy(v);
+        cubes.push(m);
+        basePos.push(v.clone());
+        exitPos.push(v.clone().normalize().multiplyScalar(10000));
+        seed.push(Math.random() * Math.PI * 2);
+        group.add(m);
+        }
+
+        scene.add(new THREE.AmbientLight(0xffffff, 2.0));
+        const dl = new THREE.DirectionalLight(0xffffff, 1.0);
+        dl.position.set(1000, 1000, 1000);
+        scene.add(dl);
+
+        /* ------------------ 爱心照片墙 ------------------ */
+        const photoGroup = new THREE.Group();
+        scene.add(photoGroup);
+        const photos = [];
+        const textureLoader = new THREE.TextureLoader();
+
+        function createPhotoWall() {
+        const W = 1100;
+        const H = 650;
+        const layout = [
+        [-0.5, 1], [0.5, 1],
+        [-1, 0], [0, 0], [1, 0],
+        [-0.5, -1], [0.5, -1],
+        [0, -2]
+        ];
+
+        for (let i = 0; i < 8; i++) {
+        const tex = textureLoader.load(`assets/${i+1}.jpg`);
+        const mat = new THREE.MeshStandardMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0,
+        toneMapped: false  // 关键：确保渲染时亮度不被压低
+        });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+
+        const targetX = layout[i][0] * W;
+        const targetY = layout[i][1] * H + 400;
+        mesh.userData.targetPos = new THREE.Vector3(targetX, targetY, 500);
+        mesh.position.set(0, -5000, 0);
+        photos.push(mesh);
+        photoGroup.add(mesh);
+        }
+        }
+        createPhotoWall();
+
+        /* ------------------ 毕业帽 ------------------ */
+        const logoPts = [];
+        function generateGraduationHat() {
+        const pts = [];
+        const isGold = [];
+        const scale = 1.7;
+
+        for (let i = 0; i < 5000; i++) {
+        pts.push(new THREE.Vector3((Math.random()-0.5)*1100*scale, 250*scale, (Math.random()-0.5)*1100*scale));
+        isGold.push(false);
+        }
+        for (let i = 0; i < 5000; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const h = Math.random() * 450 * scale;
+        pts.push(new THREE.Vector3(Math.cos(angle)*400*scale, 250*scale-h, Math.sin(angle)*400*scale));
+        isGold.push(false);
+        }
+        for (let i = 0; i < 2000; i++) {
+        const len = Math.random() * 700 * scale;
+        const spread = (len / (700*scale)) * 50 * scale;
+        pts.push(new THREE.Vector3(550*scale + (Math.random()-0.5)*spread, 250*scale - len, (Math.random()-0.5)*spread));
+        isGold.push(true);
+        }
+
+        for (let i = 0; i < COUNT; i++) {
+        const idx = i % pts.length;
+        logoPos[i] = pts[idx].clone().multiplyScalar(1.4);
+        logoPos[i].y += 150 * 1.4;
+        cubes[i].userData.targetColor = isGold[idx] ? COLOR_GOLD : COLOR_MAIN;
+        }
+        }
+        generateGraduationHat();
+
+        /* ------------------ 核心动画 ------------------ */
+        let state = "free", rx = 0, ry = 0, time = 0;
+
+        function animate() {
+        requestAnimationFrame(animate);
+        time += 0.012;
+
+        cubes.forEach((m, i) => {
+        let target, opTarget = (state === "heart") ? 0.0 : 1.0;
+        if (state === "heart") target = exitPos[i];
+        else if (state === "logo") target = logoPos[i];
+        else target = basePos[i];
+
+        m.position.lerp(target, 0.08);
+        m.material.opacity = THREE.MathUtils.lerp(m.material.opacity, opTarget, 0.1);
+        const targetColor = (state === "logo") ? m.userData.targetColor : (i % 3 === 0 ? COLOR_GOLD : COLOR_MAIN);
+        m.material.color.lerp(new THREE.Color(targetColor), 0.05);
+
+        const dynamicStrength = 3.0;
+        m.position.x += Math.sin(time + seed[i]) * dynamicStrength;
+        m.position.y += Math.cos(time + seed[i]) * dynamicStrength;
+        m.position.z += Math.sin(time * 0.7 + seed[i]) * dynamicStrength * 0.5;
+        m.rotation.x += 0.01;
+        m.rotation.y += 0.01;
+        });
+
+        photos.forEach(mesh => {
+        if (state === "heart") {
+        mesh.position.lerp(mesh.userData.targetPos, 0.1);
+        mesh.material.opacity = THREE.MathUtils.lerp(mesh.material.opacity, 1, 0.1);
+        } else {
+        mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, -5000, 0.1);
+        mesh.material.opacity = THREE.MathUtils.lerp(mesh.material.opacity, 0, 0.2);
+        }
+        });
+
+        if(state !== "heart") {
+        group.rotation.x += (rx - group.rotation.x) * 0.1;
+        group.rotation.y += (ry - group.rotation.y) * 0.1;
+        }
+        renderer.render(scene, camera);
+        }
+        animate();
+
+        /* ------------------ 手势识别 ------------------ */
+        const status = document.getElementById("status"), video = document.getElementById("video");
+        const hands = new Hands({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` });
+        hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.7, minTrackingConfidence: 0.7 });
+
+        hands.onResults((results) => {
+        if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+        state = "free"; status.innerText = "🖐️ 等待手势..."; return;
+        }
+        const lms = results.multiHandLandmarks;
+        if (lms.length === 2) {
+        const h1 = lms[0][9], h2 = lms[1][9];
+        const dist = Math.sqrt(Math.pow(h1.x-h2.x, 2) + Math.pow(h1.y-h2.y, 2));
+        if (dist < 0.15) { state = "heart"; status.innerText = "🙏 永远的 2022级清北班"; return; }
+        }
+        const lm = lms[0];
+        const isFist = lm[8].y > lm[6].y && lm[12].y > lm[10].y;
+        state = isFist ? "logo" : "free";
+        status.innerText = isFist ? "✊ 毕业万岁！" : "🖐️ 挥动手掌试试";
+        ry = (lm[9].x - 0.5) * 3.5; rx = (lm[9].y - 0.5) * 2.5;
+        });
+
+        const cam = new Camera(video, { onFrame: async () => { await hands.send({ image: video }); }, width: 640, height: 480 });
+        cam.start();
+
+        window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
